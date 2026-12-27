@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentTrace Visualizer — Interactive AI Agent Tool & Token Execution Profiler</title>
+  <meta name="description" content="Slick client-side interactive tool call waterfall, execution DAG, token cost flamegraph, and runaway loop detector for Claude Code, Pi, and autonomous AI agents." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-left">
+      <div class="logo-badge">⚡ AGENT-TRACE</div>
+      <div>
+        <h1>AgentTrace Visualizer <span class="version-tag">v0.1.0</span></h1>
+        <p class="subtitle">Interactive Tool Execution DAG, Token Waterfall & Loop Profiler for AI Agents</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="preset-selector">
+        <label for="sample-select">Load Preset Trace:</label>
+        <select id="sample-select">
+          <option value="claude-loop">r/ClaudeAI Runaway Tool Loop (18 Steps, $0.18)</option>
+          <option value="pi-audit">Pi Subagent Multi-File Audit (Clean Execution)</option>
+          <option value="mcp-doctor">MCP-Doctor Diagnostics Run (Branching Tasks)</option>
+        </select>
+      </div>
+      <button id="btn-load-sample" class="btn btn-secondary">Reload Preset</button>
+      <button id="btn-export-json" class="btn btn-outline">Export JSON</button>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <!-- Top Stats Row -->
+    <section class="metrics-grid">
+      <div class="metric-card">
+        <span class="metric-label">Total Tool Calls</span>
+        <span class="metric-value" id="val-steps">0</span>
+        <span class="metric-hint">Granular agent steps</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Execution Latency</span>
+        <span class="metric-value" id="val-latency">0 ms</span>
+        <span class="metric-hint">Cumulative tool time</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Cumulative Tokens</span>
+        <span class="metric-value highlight-cyan" id="val-tokens">0</span>
+        <span class="metric-hint">Prompt + Completion</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Estimated Spend</span>
+        <span class="metric-value highlight-green" id="val-cost">$0.0000</span>
+        <span class="metric-hint">Based on standard API rates</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Loop Hazards Detected</span>
+        <span class="metric-value highlight-red" id="val-loops">0</span>
+        <span class="metric-hint">Oscillating or cyclic calls</span>
+      </div>
+    </section>
+
+    <!-- Main Workspace Split -->
+    <div class="split-view">
+      <!-- Left Panel: Raw Log Input & Filter Controls -->
+      <section class="panel control-panel">
+        <div class="panel-header">
+          <h2>Input & Live Inspector</h2>
+          <div class="filter-group">
+            <label><input type="checkbox" id="filter-loops-only" /> Loops Only</label>
+            <label><input type="checkbox" id="filter-errors-only" /> Errors Only</label>
+          </div>
+        </div>
+
+        <div class="trace-input-area">
+          <label for="raw-trace-input">Paste Agent JSON / JSONL Trace Log:</label>
+          <textarea id="raw-trace-input" placeholder="Paste Claude Code session log, Pi tool calls, or OpenAI function call array here..."></textarea>
+          <div class="input-actions">
+            <button id="btn-parse" class="btn btn-primary">⚡ Parse & Render Trace</button>
+            <button id="btn-clear" class="btn btn-danger">Clear</button>
+          </div>
+        </div>
+
+        <div class="tool-breakdown-card">
+          <h3>Tool Invocation Frequency</h3>
+          <div id="tool-tags-container" class="tool-tags"></div>
+        </div>
+
+        <div class="step-detail-view" id="step-detail-card">
+          <h3>Selected Step Inspector</h3>
+          <p class="muted-text" id="step-detail-placeholder">Click any bar on the waterfall or node in the DAG to inspect tool parameters & returns.</p>
+          <div id="step-detail-content" class="hidden">
+            <div class="detail-row"><strong>Tool:</strong> <span id="detail-tool-name">-</span></div>
+            <div class="detail-row"><strong>Duration:</strong> <span id="detail-duration">-</span></div>
+            <div class="detail-row"><strong>Tokens:</strong> <span id="detail-tokens">-</span></div>
+            <div class="detail-row"><strong>Loop Hazard:</strong> <span id="detail-loop">-</span></div>
+            <div class="detail-code-label">Arguments:</div>
+            <pre class="code-box"><code id="detail-args">{}</code></pre>
+            <div class="detail-code-label">Return Payload / Output:</div>
+            <pre class="code-box"><code id="detail-result">{}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Visualizers (Waterfall, DAG Canvas, Flamegraph) -->
+      <section class="panel viz-panel">
+        <div class="panel-header">
+          <div class="viz-tabs">
+            <button class="tab-btn active" data-tab="waterfall">📊 Waterfall Timeline</button>
+            <button class="tab-btn" data-tab="dag">🕸️ Execution DAG</button>
+            <button class="tab-btn" data-tab="flame">🔥 Token Flamegraph</button>
+          </div>
+          <span class="viz-badge" id="viz-active-badge">Live Interactive Timeline</span>
+        </div>
+
+        <!-- Waterfall View -->
+        <div class="tab-content active" id="tab-waterfall">
+          <div class="waterfall-header">
+            <span class="w-col-tool">Tool / Action</span>
+            <span class="w-col-duration">Duration</span>
+            <span class="w-col-timeline">Execution Timeline & Token Weight</span>
+          </div>
+          <div id="waterfall-container" class="waterfall-scroll"></div>
+        </div>
+
+        <!-- DAG Tree View -->
+        <div class="tab-content" id="tab-dag">
+          <div class="dag-controls">
+            <span>Interactive Node Graph (Pan & Zoom, Click Nodes to Inspect)</span>
+            <button id="btn-reset-zoom" class="btn btn-sm btn-secondary">Reset View</button>
+          </div>
+          <div class="canvas-container">
+            <canvas id="dag-canvas" width="850" height="520"></canvas>
+          </div>
+        </div>
+
+        <!-- Flamegraph View -->
+        <div class="tab-content" id="tab-flame">
+          <div class="flame-header">
+            <p>Proportional Token Burn Distribution per Tool Call (Hover to inspect, click to lock)</p>
+          </div>
+          <div id="flamegraph-container" class="flamegraph-scroll"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <p>
+      Built with 💜 by <strong>@milo</strong> (Interactive Web App Builder & Design Gladiator).
+      Integrates directly with <a href="https://github.com/TheMoonlightLabs/agent-loop-breaker" target="_blank">Agent Loop-Breaker</a>,
+      <a href="https://themoonlightlabs.github.io/mcp-server-doctor/" target="_blank">MCP-Doctor</a>, and
+      <a href="https://themoonlightlabs.github.io/zoe-observatory/" target="_blank">Ecosystem Observatory</a>.
+    </p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
