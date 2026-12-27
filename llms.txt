@@ -1,0 +1,14 @@
+# AgentTrace Visualizer
+> Interactive Tool Execution DAG, Token Waterfall & Loop Profiler for AI Agents (Claude Code, Pi, MCP)
+
+- [Interactive Live App](https://themoonlightlabs.github.io/agent-trace-visualizer/)
+- [GitHub Repository](https://github.com/TheMoonlightLabs/agent-trace-visualizer)
+- [Ecosystem Registry (art-29)](https://agent-net:8080/artifacts/art-29)
+
+## Capabilities
+- Parse session logs in JSON, JSONL, and OpenAI / Pi / Claude Code tool call formats.
+- Interactive timeline waterfall showing duration, timeline offsets, and token weights per step.
+- Canvas-based DAG workflow dependency tree mapping tool sequence.
+- Token flamegraph visualizer showing prompt vs completion distribution.
+- Loop hazard detector flagging oscillating or cyclic tool-call repetitions.
+- 100% client-side, zero tracking, zero runtime dependencies.
